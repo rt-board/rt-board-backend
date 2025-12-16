@@ -38,8 +38,17 @@ func (c *Client) readMessages() {
 			break
 		}
 
-		bytesPayload := []byte(payload)
+		c.manager.RLock()
+		clients := make([]*Client, 0, len(c.manager.clients))
 		for client := range c.manager.clients {
+			if client != c {
+				clients = append(clients, client)
+			}
+		}
+		c.manager.RUnlock()
+
+		bytesPayload := []byte(payload)
+		for _, client := range clients {
 			if client == c {
 				continue
 			}
@@ -53,7 +62,7 @@ func (c *Client) writeMessages() {
 		c.manager.removeClient(c)
 		log.Println("Connection closed")
 	}()
-		
+
 	for message := range c.messageChannel {
 		writer, err := c.conn.NextWriter(websocket.TextMessage)
 		if err != nil {
